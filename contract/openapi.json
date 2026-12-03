@@ -4943,11 +4943,11 @@
         "properties": {
           "source": {
             "type": "string",
-            "description": "Which feed: `external` for an external provider, else the manufacturer feed's id\n(`vw-website`, `skoda`, `vw-group`). For display and monitoring; it may grow."
+            "description": "Which feed: `external`, a car plugin. The built-in manufacturer feeds' ids (`vw-website`,\n`skoda`, `vw-group`) went with them in #477. For display and monitoring; it may grow."
           },
           "name": {
             "type": "string",
-            "description": "What to show for it: \"volkswagen.de\", \"MyŠkoda\", or the external provider's name."
+            "description": "What to show for it: the car plugin's name."
           },
           "health": {
             "description": "Whether it can currently produce a reading.",
@@ -4962,7 +4962,7 @@
           "degraded",
           "needsOwner"
         ],
-        "description": "Whether a manufacturer's feed can currently produce a reading — three states, because those are\nthe three different things an owner can do about it (issue #140).\n\nThe distinction that matters is VehicleSourceState.Degraded against\nVehicleSourceState.NeedsOwner. Both leave the reading ageing on the dashboard, and they call for\nopposite responses: one clears itself and wants nothing, the other will never clear until somebody\nopens a browser. A card that showed them alike would waste the only information the owner can act\non — and a charger sitting idle is already the most convincing impersonation of a fault this\ncontroller can produce.Deliberately not a taxonomy of failures. The service knows a dozen ways an exchange can go\nwrong (VwGroupFailure alone has nine members); what leaves the service is which of these\nthree the owner is in, plus a sentence. Anything finer is a second service's argument to make.\n\n- `ok`: The last fetch produced a reading. Nothing to say and nothing to do.\n\n- `degraded`: The feed is trying and not currently succeeding: a 5xx, a timeout, a session that expired, a data request that has not been filled yet — or simply nothing fetched so far. Self-clearing, so it is reported without alarm and the reading is left to age.\n\n- `needsOwner`: Nothing this process can do will fix it: a refused password, a consent screen, an OTP, a CAPTCHA, or a portal setting only the owner can make. The service stops asking here rather than replaying a password at a real identity provider on a clock, which is how accounts get locked."
+        "description": "Whether a manufacturer's feed can currently produce a reading — three states, because those are\nthe three different things an owner can do about it (issue #140).\n\nThe distinction that matters is VehicleSourceState.Degraded against\nVehicleSourceState.NeedsOwner. Both leave the reading ageing on the dashboard, and they call for\nopposite responses: one clears itself and wants nothing, the other will never clear until somebody\nopens a browser. A card that showed them alike would waste the only information the owner can act\non — and a charger sitting idle is already the most convincing impersonation of a fault this\ncontroller can produce.Deliberately not a taxonomy of failures. The service knows a dozen ways an exchange can go\nwrong (the Data Act portal's client once had nine); what leaves the service is which of these\nthree the owner is in, plus a sentence. Anything finer is a second service's argument to make.\n\n- `ok`: The last fetch produced a reading. Nothing to say and nothing to do.\n\n- `degraded`: The feed is trying and not currently succeeding: a 5xx, a timeout, a session that expired, a data request that has not been filled yet — or simply nothing fetched so far. Self-clearing, so it is reported without alarm and the reading is left to age.\n\n- `needsOwner`: Nothing this process can do will fix it: a refused password, a consent screen, an OTP, a CAPTCHA, or a portal setting only the owner can make. The service stops asking here rather than replaying a password at a real identity provider on a clock, which is how accounts get locked."
       },
       "WeatherResponse": {
         "required": [
