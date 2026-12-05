@@ -20,6 +20,7 @@ public sealed class TransportOptionsTests : IDisposable
                      TransportOptions.Variable,
                      TransportOptions.BindVariable,
                      TransportOptions.TokenVariable,
+                     TransportOptions.TrustLoopbackVariable,
                  })
         {
             Environment.SetEnvironmentVariable(variable, null);
@@ -127,5 +128,25 @@ public sealed class TransportOptionsTests : IDisposable
         Environment.SetEnvironmentVariable(TransportOptions.TokenVariable, "  s3cret\t");
 
         Assert.Equal("s3cret", TransportOptions.FromEnvironment().Token);
+    }
+
+    /// <summary>
+    /// Trusting loopback weakens the gate, so only a deliberate "true" turns it on. A typo, "1" or
+    /// "yes" leaves every request needing the token, which is the direction to fail in.
+    /// </summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("false", false)]
+    [InlineData("1", false)]
+    [InlineData("yes", false)]
+    [InlineData("ture", false)]
+    [InlineData("true", true)]
+    [InlineData(" TRUE ", true)]
+    public void Loopback_is_trusted_only_on_a_deliberate_true(string? value, bool trusted)
+    {
+        Environment.SetEnvironmentVariable(TransportOptions.TrustLoopbackVariable, value);
+
+        Assert.Equal(trusted, TransportOptions.FromEnvironment().TrustLoopback);
     }
 }
