@@ -114,6 +114,7 @@ resolves only by luck, and when it does not, the client drops the server without
 | `GLEANVOLT_MCP_TRANSPORT` | no | `stdio` (the default) or `http`. See [Serving it over HTTP](#serving-it-over-http) |
 | `GLEANVOLT_MCP_HTTP_URL` | no | HTTP mode only. What to bind, default `http://0.0.0.0:8091` |
 | `GLEANVOLT_MCP_HTTP_TOKEN` | no | HTTP mode only. A bearer token every request must present. Unset leaves the endpoint open |
+| `GLEANVOLT_MCP_HTTP_TRUST_LOOPBACK` | no | HTTP mode only. `true` lets requests from this machine (127.0.0.1) in without the token, for Home Assistant on the same host. See [One server for Home Assistant and Claude Code](#one-server-for-home-assistant-and-claude-code) |
 
 Missing or malformed configuration **exits at launch** with a message on stderr, rather than starting a
 server whose every tool would answer with the same connection error.
@@ -147,7 +148,8 @@ string, or no header whatsoever, is let in identically. It looks authenticated a
 can reach the port has the tools, and the charger too if writes are on.
 
 One command settles which state a running server is in. Send a token you know is wrong: `401` means it
-is being enforced, `200` means nothing is checking:
+is being enforced, `200` means nothing is checking. Send it from another machine: with
+`GLEANVOLT_MCP_HTTP_TRUST_LOOPBACK=true`, a request from the server's own host is let in regardless.
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<the host>:8091/mcp \
@@ -264,10 +266,46 @@ installation is a failure in the dialog rather than a silent no-op later. The to
 appear to whichever conversation agent you have given the MCP integration's tools to.
 
 **On authentication.** Home Assistant's config flow asks for a URL and nothing else — a bearer token
-has no field to go in, and the only credential it can supply is an OAuth one it negotiates itself.
-So for Home Assistant, leave `GLEANVOLT_MCP_HTTP_TOKEN` unset and keep the endpoint on a network you
-trust: a compose network with no published port, or a LAN behind your router. Setting a token makes the
-integration fail at `initialize` with a 401.
+has no field to go in, and the only credential it can supply is OAuth, with a client id and secret
+this server has no use for. Setting a token alone makes the integration fail at `initialize` with a
+401. Two ways around it:
+
+- **Home Assistant only:** leave `GLEANVOLT_MCP_HTTP_TOKEN` unset and keep the endpoint on a network
+  you trust: a compose network with no published port, or a LAN behind your router.
+- **Home Assistant and other clients, one server:** keep the token and trust this machine, as below.
+
+#### One server for Home Assistant and Claude Code
+
+When Home Assistant runs on the same host with host networking (the Home Assistant container, or Home
+Assistant OS's own network), give this server host networking too, keep the token, and trust loopback:
+
+```bash
+docker run -d --name gleanvolt-mcp --restart unless-stopped --network host \
+  -e GLEANVOLT_URL=http://<the installation>:8090 \
+  -e GLEANVOLT_API_KEY=<the key> \
+  -e GLEANVOLT_MCP_HTTP_TOKEN=<the token> \
+  -e GLEANVOLT_MCP_HTTP_TRUST_LOOPBACK=true \
+  ghcr.io/mpospisil/gleanvolt-mcp:latest
+```
+
+The second line of its log says so: *"Requests from this machine come in without the token
+(GLEANVOLT_MCP_HTTP_TRUST_LOOPBACK); every other address needs it."* Then:
+
+- **Home Assistant** gets `http://127.0.0.1:8091/mcp`. Not `localhost`, which may resolve to `::1`
+  while the server listens on IPv4 only. Not the host's LAN address either: a request to it comes from
+  that address, not loopback, and needs the token.
+- **Claude Code** and anything else on the network keep sending the token, exactly as before.
+
+Host networking is the point, not a detail. Published from a bridge network (`-p 8091:8091`), every
+request reaches the container from Docker's gateway (`172.17.0.1`), never loopback, so the trust has
+nothing to match and Home Assistant gets a 401: safe, but not working. With host networking the server
+sees each connection's real address. It never reads `X-Forwarded-For` or similar headers, so a client
+can't claim to be local. The catch is anything else on the host that relays traffic to port 8091: a
+reverse proxy there would make every request it forwards look local. Don't put one in front of it.
+
+Everything on the host can use the tools without the token, Home Assistant's add-ons and other
+containers with host networking included, with writes if writes are on. Trust that host the way you'd
+trust the token.
 
 The token is there for the clients that *can* send one. Claude Code reaches the same running server
 with it:

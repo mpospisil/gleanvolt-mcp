@@ -19,13 +19,21 @@ internal enum Transport
 /// needs: that integration is a client with no way to spawn anything, so there has to be something
 /// already listening for it to point at.</para>
 /// </summary>
-internal sealed record TransportOptions(Transport Kind, Uri BindAddress, string? Token)
+internal sealed record TransportOptions(Transport Kind, Uri BindAddress, string? Token, bool TrustLoopback = false)
 {
     internal const string Variable = "GLEANVOLT_MCP_TRANSPORT";
 
     internal const string BindVariable = "GLEANVOLT_MCP_HTTP_URL";
 
     internal const string TokenVariable = "GLEANVOLT_MCP_HTTP_TOKEN";
+
+    /// <summary>
+    /// "true" lets a request from this machine (loopback) in without the token, for a client that can't
+    /// send one, such as Home Assistant beside it on the same host. Anything else is "no", the safe
+    /// direction for a typo, as with <see cref="GleanvoltOptions.WritesVariable"/>. Without a token it
+    /// changes nothing: the endpoint is open to everyone anyway.
+    /// </summary>
+    internal const string TrustLoopbackVariable = "GLEANVOLT_MCP_HTTP_TRUST_LOOPBACK";
 
     /// <summary>
     /// Where the Streamable HTTP endpoint is mounted. Fixed rather than configurable: it is the
@@ -60,8 +68,11 @@ internal sealed record TransportOptions(Transport Kind, Uri BindAddress, string?
 
         var token = Environment.GetEnvironmentVariable(TokenVariable);
 
+        var trustLoopback = string.Equals(
+            Environment.GetEnvironmentVariable(TrustLoopbackVariable)?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
         return new TransportOptions(
-            kind, bindAddress, string.IsNullOrWhiteSpace(token) ? null : token.Trim());
+            kind, bindAddress, string.IsNullOrWhiteSpace(token) ? null : token.Trim(), trustLoopback);
     }
 
     /// <summary>

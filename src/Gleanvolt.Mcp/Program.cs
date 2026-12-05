@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Gleanvolt.Mcp;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -87,12 +85,16 @@ static async Task<int> RunHttpAsync(GleanvoltOptions options, TransportOptions t
 
     // Ahead of the endpoint rather than as an ASP.NET Core authentication scheme: there is one secret
     // and no identity behind it. Read the note on the token variable in the README first -- not every
-    // client that can reach this endpoint has any way to send it.
+    // client that can reach this endpoint has any way to send it. That is what TrustLoopback is for.
     if (transport.Token is { } expected)
     {
         app.Use(async (context, next) =>
         {
-            if (!Presented(context.Request.Headers.Authorization.ToString(), expected))
+            if (!TokenGate.Admits(
+                    context.Request.Headers.Authorization.ToString(),
+                    context.Connection.RemoteIpAddress,
+                    expected,
+                    transport.TrustLoopback))
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 context.Response.Headers.WWWAuthenticate = "Bearer";
@@ -112,24 +114,38 @@ static async Task<int> RunHttpAsync(GleanvoltOptions options, TransportOptions t
     app.MapMcp(TransportOptions.Path);
 
     Announce(app.Services, options, transport.Endpoint);
+    AnnounceAccess(app.Services, transport);
 
     await app.RunAsync();
     return 0;
 }
 
-// Compared in constant time. The difference is unlikely to be measurable across a home network, but this
-// is a shared secret compared on every request and there is no reason to hand out the timing.
-static bool Presented(string header, string expected)
+// Who has to present the token: the second line in the log, so an operator can see from it alone whether
+// the endpoint is open, and whether Home Assistant on this machine will get in.
+static void AnnounceAccess(IServiceProvider services, TransportOptions transport)
 {
-    const string Scheme = "Bearer ";
+    var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Gleanvolt.Mcp");
 
-    if (!header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase))
+    if (transport.Token is null)
     {
-        return false;
+        logger.LogWarning(
+            "{Token} is not set: anyone who can reach {Endpoint} has the tools.",
+            TransportOptions.TokenVariable,
+            transport.Endpoint);
+
+        return;
     }
 
-    return CryptographicOperations.FixedTimeEquals(
-        Encoding.UTF8.GetBytes(header[Scheme.Length..].Trim()), Encoding.UTF8.GetBytes(expected));
+    if (transport.TrustLoopback)
+    {
+        logger.LogInformation(
+            "Requests from this machine come in without the token ({Variable}); every other address needs it.",
+            TransportOptions.TrustLoopbackVariable);
+
+        return;
+    }
+
+    logger.LogInformation("Every request needs the token.");
 }
 
 // The first line in the log, and the one an operator reads to confirm which mode the server came up in:
