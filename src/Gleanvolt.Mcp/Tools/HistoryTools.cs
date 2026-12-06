@@ -72,7 +72,7 @@ internal static class HistoryTools
         client.GetAsync(Endpoints.Fill(Endpoints.Session, "id", id), ct);
 
     /// <summary>Builds a query string from the parameters that were actually supplied.</summary>
-    private static string Query(params (string Name, string? Value)[] parameters)
+    internal static string Query(params (string Name, string? Value)[] parameters)
     {
         var supplied = parameters
             .Where(parameter => !string.IsNullOrWhiteSpace(parameter.Value))

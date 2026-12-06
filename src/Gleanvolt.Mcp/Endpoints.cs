@@ -44,6 +44,8 @@ internal static class Endpoints
 
     internal const string TariffSettings = "/api/v1/tariff/settings";
 
+    internal const string ExportPrices = "/api/v1/export-prices";
+
     /// <summary>
     /// Every route above with the verb it is called by — the list the contract test walks. Adding a
     /// tool means adding its route here, which is the point: the guard cannot be forgotten silently.
@@ -70,6 +72,7 @@ internal static class Endpoints
         ("get", TariffProviders),
         ("get", TariffSettings),
         ("put", TariffSettings),
+        ("get", ExportPrices),
     ];
 
     /// <summary>Substitutes a single path segment, escaped.</summary>
