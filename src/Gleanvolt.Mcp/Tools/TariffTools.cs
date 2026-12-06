@@ -5,8 +5,8 @@ using ModelContextProtocol.Server;
 namespace Gleanvolt.Mcp.Tools;
 
 /// <summary>
-/// The grid tariff (gleanvolt #265): what the grid costs when, and the two places it is stored. Plain
-/// reads; the tools that change the tariff are in <see cref="TariffControlTools"/>, registered only
+/// The grid tariff (gleanvolt #265): what the grid costs when, and the two places it is stored; and
+/// what the grid pays for export (gleanvolt #523). Plain reads; the tools that change the tariff are in <see cref="TariffControlTools"/>, registered only
 /// when writes are.
 /// </summary>
 [McpServerToolType]
@@ -52,6 +52,27 @@ internal static class TariffTools
 
         return $$"""{"settings":{{settings}},"providers":{{providers}}}""";
     }
+
+    [McpServerTool(Name = "gleanvolt_export_prices", Title = "Export prices", ReadOnly = true, OpenWorld = true)]
+    [Description("""
+        What the grid pays per exported kWh, slot by slot (5 to 60 minutes each), as the export-price
+        provider published it: every slot overlapping the window, oldest first, tomorrow's once they
+        are out. Use it for "is exporting worth it now/tomorrow?" and "when does export pay best?".
+
+        With no bounds it returns today and tomorrow in the installation's local time; 'from' alone
+        runs two days on from it. The window may not exceed 31 days. Prices are per kWh in each slot's
+        currency and MAY BE NEGATIVE: exporting then costs money. An empty list means no export-price
+        provider is set up or nothing is published for the window yet, never a price of zero.
+
+        For what past export actually earned, use gleanvolt_energy_day (exportEarnings, and
+        unpricedExportIntervals for windows it had to leave out) or gleanvolt_energy_intervals.
+        """)]
+    internal static Task<string> ExportPrices(
+        GleanvoltClient client,
+        [Description("Start of the window, ISO-8601 with an offset. Optional.")] string? from = null,
+        [Description("End of the window, ISO-8601 with an offset. Optional.")] string? to = null,
+        CancellationToken ct = default) =>
+        client.GetAsync($"{Endpoints.ExportPrices}{HistoryTools.Query(("from", from), ("to", to))}", ct);
 }
 
 /// <summary>

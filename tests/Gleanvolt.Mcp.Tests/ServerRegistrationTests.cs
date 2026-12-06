@@ -29,8 +29,8 @@ public sealed class ServerRegistrationTests
     }
 
     [Theory]
-    [InlineData(false, 11)]
-    [InlineData(true, 17)]
+    [InlineData(false, 12)]
+    [InlineData(true, 18)]
     public void EveryToolIsRegisteredAndTheLogSaysHowMany(bool allowWrites, int expected)
     {
         Assert.Equal(expected, Registered(allowWrites));

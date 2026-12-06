@@ -115,7 +115,7 @@
           "Gleanvolt"
         ],
         "summary": "The energy series at recording resolution",
-        "description": "Every recorded window that starts inside [from, to), oldest first — a quarter hour each by default. Defaults to the last 24 hours. Read each row's 'coverage' before trusting it: a window the service was not running for all of is short by the same fraction, and a restart is not the sun going out. The range is bounded; ask for a long history in several calls.",
+        "description": "Every recorded window that starts inside [from, to), oldest first — a quarter hour each by default. Defaults to the last 24 hours. Read each row's 'coverage' before trusting it: a window the service was not running for all of is short by the same fraction, and a restart is not the sun going out. Each row carries the export price and what its export earned, null where no price covers the whole window. The range is bounded; ask for a long history in several calls.",
         "operationId": "getEnergyIntervals",
         "parameters": [
           {
@@ -175,7 +175,7 @@
           "Gleanvolt"
         ],
         "summary": "A whole local day, added up",
-        "description": "The same columns as an interval, summed over one local day in the site's own zone — so 'how was Tuesday?' is one call rather than ninety-six rows to add up. A day with nothing recorded comes back with zeroes and an interval count of 0, which is the answer, not an error.",
+        "description": "The same columns as an interval, summed over one local day in the site's own zone — so 'how was Tuesday?' is one call rather than ninety-six rows to add up. A day with nothing recorded comes back with zeroes and an interval count of 0, which is the answer, not an error. 'exportEarnings' sums the windows that have an export price; 'unpricedExportIntervals' counts the exporting windows it had to leave out.",
         "operationId": "getEnergyDay",
         "parameters": [
           {
@@ -195,6 +195,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EnergyDayResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-prices": {
+      "get": {
+        "tags": [
+          "Gleanvolt"
+        ],
+        "summary": "The export price slots",
+        "description": "What the grid pays per exported kWh, slot by slot, as the export-price provider published it: every slot that overlaps [from, to), oldest first, tomorrow's once they are out. Defaults to today and tomorrow in the site's own zone; 'from' alone runs two days on from it. Prices are per kWh in each slot's currency and may be negative. No slots is an empty list: no provider, or nothing published for the range yet. The range is bounded; ask for a long history in several calls.",
+        "operationId": "getExportPrices",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPriceSeriesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1473,6 +1533,33 @@
             ],
             "description": "The mean observed fraction across the day's windows, 0 to 1. Below 1 the totals above are short by\nroughly that much — the service was not running for all of it.",
             "format": "double"
+          },
+          "exportEarnings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the day's export earned, summed over the windows that have an export price, in\nExportCurrency; may be negative. Null when no window has a price, and when the\npriced windows are in more than one currency, since a sum across currencies is not a number.",
+            "format": "double"
+          },
+          "exportCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 4217 code of ExportEarnings; null with it."
+          },
+          "unpricedExportIntervals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Windows that exported energy but have no price, so ExportEarnings leaves them out.\nAbove 0, the day's earnings are short of what the export was really worth.",
+            "format": "int32",
+            "default": 0
           }
         },
         "description": "A whole local day added up, so \"how was Tuesday?\" does not mean fetching ninety-six rows and summing\nthem. The same columns as an interval, over a day measured in the site's own zone — so the\nclocks-change days are the 23 and 25 hours they really are."
@@ -1665,6 +1752,33 @@
             ],
             "description": "How many poll snapshots fed the window. Diagnostic only.",
             "format": "int32"
+          },
+          "exportPricePerKwh": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the grid paid per exported kWh over the window, the time-weighted mean of the export price\nslots, in ExportCurrency; may be negative. Null when the slots do not cover the\nwhole window, or cover it in more than one currency: no price, which is not a price of 0.",
+            "format": "double"
+          },
+          "exportEarnings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the window's export earned: its export in kWh times the price, in ExportCurrency.\nNegative when the price is; null with the price.",
+            "format": "double"
+          },
+          "exportCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 4217 code of the two above; null with them."
           }
         },
         "description": "One window of the site's energy history — by default a quarter hour — recorded whether or not\nanything was charging.\n\nEvery figure is in watt-hours over the window, and none of them are signed: import and\nexport, charge and discharge, are separate columns rather than one number that changes sign."
@@ -1807,6 +1921,79 @@
           }
         },
         "description": "The car itself (issue #124): what it is and what it will accept, as distinct from the reading it\nlast sent. Configuration, so it changes only across a restart."
+      },
+      "ExportPriceSeriesResponse": {
+        "required": [
+          "from",
+          "to",
+          "count",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The start of the range that was queried, inclusive.",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "description": "The end of the range that was queried, exclusive.",
+            "format": "date-time"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many slots came back.",
+            "format": "int32"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportPriceSlotResponse"
+            },
+            "description": "Every stored slot that overlaps the range, so one straddling either end is included."
+          }
+        },
+        "description": "The export price slots for a requested range, oldest first."
+      },
+      "ExportPriceSlotResponse": {
+        "required": [
+          "start",
+          "end",
+          "pricePerKwh",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "Start of the slot, inclusive.",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "description": "End of the slot, exclusive.",
+            "format": "date-time"
+          },
+          "pricePerKwh": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "In Currency. May be negative: exporting then costs money.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        },
+        "description": "One export price slot as the export-price provider published it: what the grid pays per exported kWh\nover a stretch of 5 to 60 minutes."
       },
       "ExternalProviderRefusalResponse": {
         "required": [

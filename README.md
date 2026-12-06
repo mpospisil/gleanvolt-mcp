@@ -11,7 +11,7 @@ not, nothing works — which is the correct relationship between the two.
 
 ## What it exposes
 
-Eleven read tools, always:
+Twelve read tools, always:
 
 | Tool | What it answers |
 |---|---|
@@ -26,6 +26,7 @@ Eleven read tools, always:
 | `gleanvolt_quote_plan` | **Quote a targeted charge without starting it** |
 | `gleanvolt_tariff` | What the grid costs now and ahead, and whether `fastNoBattery` and `solarGrid` wait for low tariff |
 | `gleanvolt_tariff_settings` | The stored tariff — the low-tariff periods and the prices — and the providers there are |
+| `gleanvolt_export_prices` | What the grid pays per exported kWh, slot by slot, today and tomorrow by default |
 
 Six more only when writes are enabled:
 
@@ -190,10 +191,10 @@ lands in the charging session as the source of the action.
 To confirm which mode it came up in, read the server's first line on stderr:
 
 ```
-Gleanvolt MCP 1.0.0 (31bf347) serving http://gleanvolt.local:8090/ as 17 tools over stdio; writes are ENABLED.
+Gleanvolt MCP 1.0.0 (31bf347) serving http://gleanvolt.local:8090/ as 18 tools over stdio; writes are ENABLED.
 ```
 
-Eleven tools and `disabled` means the variable never reached the process. From the client side, `/mcp`
+Twelve tools and `disabled` means the variable never reached the process. From the client side, `/mcp`
 in Claude Code lists the tools it was actually given: the six control tools are there or they are not.
 
 A read-only server also says so in its own words. The `instructions` it sends at initialize name this
@@ -364,20 +365,20 @@ docker compose up -d gleanvolt-mcp   # recreates it, because the environment cha
 ```
 
 `docker restart` is the one that looks like it worked and did not: same container, same process
-arguments, same eleven tools.
+arguments, same twelve tools.
 
-Confirm it on the first line of the log rather than by trying a control tool — seventeen and `ENABLED`,
-where a read-only server says eleven and `disabled`:
+Confirm it on the first line of the log rather than by trying a control tool — eighteen and `ENABLED`,
+where a read-only server says twelve and `disabled`:
 
 ```
-Gleanvolt MCP 1.0.0 (31bf347) serving http://gleanvolt.local:8090/ as 17 tools at http://0.0.0.0:8091/mcp; writes are ENABLED.
+Gleanvolt MCP 1.0.0 (31bf347) serving http://gleanvolt.local:8090/ as 18 tools at http://0.0.0.0:8091/mcp; writes are ENABLED.
 ```
 
 ```bash
 docker logs gleanvolt-mcp | head -2
 ```
 
-Eleven tools and `disabled` means the variable never reached the process — under Compose that is usually
+Twelve tools and `disabled` means the variable never reached the process — under Compose that is usually
 an `.env` in a different directory from the one `docker compose` was run in. The value is matched
 against `true` case-insensitively and nothing else: `1`, `yes` and `on` all leave the server read-only,
 deliberately, because a typo should leave the hardware alone.
@@ -566,7 +567,7 @@ claude mcp add --transport http gleanvolt http://raspberrypi.local:8091/mcp \
 Again, that is `GLEANVOLT_MCP_HTTP_TOKEN` and not the installation's API key — two different secrets,
 guarding two different hops ([Two secrets, not one](#two-secrets-not-one)).
 
-`/mcp` in Claude Code then lists what it was actually given — eleven tools, or seventeen if you enabled
+`/mcp` in Claude Code then lists what it was actually given — twelve tools, or eighteen if you enabled
 writes on the container.
 
 **On the address.** `raspberrypi.local` is mDNS and resolves from most desktops but not from every
