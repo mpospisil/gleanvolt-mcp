@@ -5,11 +5,21 @@ namespace Gleanvolt.Mcp.Tests;
 /// <summary>What the targeted tools send, for the limits that are easy to get subtly wrong.</summary>
 public class RequestsTests
 {
-    private static JsonElement Body(double? maxGridEnergyWh = null, bool? lowTariffOnly = null) =>
+    private static JsonElement Body(double? maxGridEnergyWh = null, bool? lowTariffOnly = null, decimal? maxPricePerKwh = null) =>
         JsonSerializer.SerializeToElement(Requests.ComposeTargeted(
             energyWh: 22_000, targetSocPercent: null, departBy: "2026-11-13T07:00:00+01:00",
             priority: null, restSocPercent: null, notBefore: null, notAfter: null,
-            maxGridEnergyWh, lowTariffOnly, planId: null));
+            maxGridEnergyWh, lowTariffOnly, maxPricePerKwh, planId: null));
+
+    [Fact]
+    public void MaxPrice_IsSentAsAPriceLimitThatIsOn()
+    {
+        // gleanvolt #538: the car waits while the import price, distribution included, is above it.
+        var limit = Body(maxPricePerKwh: -0.25m).GetProperty("editable").GetProperty("priceLimit");
+
+        Assert.True(limit.GetProperty("enabled").GetBoolean());
+        Assert.Equal(-0.25m, limit.GetProperty("maxPricePerKwh").GetDecimal());
+    }
 
     [Fact]
     public void LowTariffOnly_IsSentUnderEditable_WhenAskedFor()

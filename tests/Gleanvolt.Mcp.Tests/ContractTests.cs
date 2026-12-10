@@ -52,7 +52,8 @@ public sealed class ContractTests
     [InlineData(typeof(Requests.FastLimit), "FastChargeLimitBody")]
     [InlineData(typeof(Requests.Start), "StartChargingRequest")]
     [InlineData(typeof(Requests.BatteryHold), "BatteryHoldRequest")]
-    [InlineData(typeof(Requests.LowTariffOnly), "LowTariffOnlyRequest")]
+    [InlineData(typeof(Requests.PriceLimits), "ChargePriceLimitsRequest")]
+    [InlineData(typeof(Requests.PriceLimit), "ChargePriceLimitBody")]
     [InlineData(typeof(Requests.TariffSettings), "TariffSettingsRequest")]
     public void EveryRequestFieldIsInTheSchema(Type record, string schemaName)
     {

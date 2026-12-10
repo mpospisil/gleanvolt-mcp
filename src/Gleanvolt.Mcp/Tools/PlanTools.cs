@@ -42,13 +42,15 @@ internal static class PlanTools
         string? notAfter = null,
         [Description("The most that may be bought over the whole plan, in watt-hours. Zero is a real value and means sun only: the request is met from the roof or not at all, and the rest is reported as shortfall rather than quietly imported.")]
         double? maxGridEnergyWh = null,
-        [Description("true to charge in low tariff only: the charger waits through every high-tariff stretch of the tariff set up on the installation, sun or not, and the plan counts only on low-tariff hours, reporting what does not fit as shortfall. Check gleanvolt_tariff first: with no tariff set up it is ignored. Meaningless with maxGridEnergyWh=0 (sun only), which wins if both are sent.")]
+        [Description("true to charge in low tariff only: a price limit at the tariff's low price. The charger waits while the import price is above it, sun or not, and the plan counts only on the stretches at or under it, reporting what does not fit as shortfall. Check gleanvolt_tariff first: it needs the tariff's low and high prices. Meaningless with maxGridEnergyWh=0 (sun only), which wins if both are sent.")]
         bool? lowTariffOnly = null,
+        [Description("The most a kWh bought may cost, distribution included, per kWh in the installation's currency (-100 to 100, may be negative): the charger waits while the import price is above it or unknown, and the plan counts only on stretches at or under it and within the known prices, reporting the rest as shortfall. Wins over lowTariffOnly. Check gleanvolt_grid_prices for what the prices are. Gleanvolt 1.5 and later.")]
+        decimal? maxPricePerKwh = null,
         CancellationToken ct = default) =>
         client.PostAsync(
             Endpoints.QuotePlan,
             Requests.ComposeTargeted(
                 energyWh, targetSocPercent, departBy, priority, restSocPercent,
-                notBefore, notAfter, maxGridEnergyWh, lowTariffOnly, planId: null),
+                notBefore, notAfter, maxGridEnergyWh, lowTariffOnly, maxPricePerKwh, planId: null),
             ct);
 }

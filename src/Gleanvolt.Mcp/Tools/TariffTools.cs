@@ -6,7 +6,7 @@ namespace Gleanvolt.Mcp.Tools;
 
 /// <summary>
 /// The grid tariff (gleanvolt #265): what the grid costs when, and the two places it is stored; and
-/// what the grid pays for export (gleanvolt #523). Plain reads; the tools that change the tariff are in <see cref="TariffControlTools"/>, registered only
+/// what a kWh bought costs and a kWh sold earns, slot by slot (gleanvolt #537). Plain reads; the tools that change the tariff are in <see cref="TariffControlTools"/>, registered only
 /// when writes are.
 /// </summary>
 [McpServerToolType]
@@ -16,21 +16,33 @@ internal static class TariffTools
     [Description("""
         What the grid costs when: the rate now (low or high), its price per kWh and when it next
         changes, the low and high stretches as far ahead as the tariff is known (today and tomorrow for
-        the owner's table), and whether fastNoBattery and solarGrid are set to wait for low tariff.
+        the owner's table), and the price limits of fastNoBattery and solarGrid: whether each is on and
+        its max price per kWh, with the tariff's low price (what "low tariff only" means as a limit).
 
         An empty timeline means NO tariff restriction, never "always low": either no tariff is set up
         (provider None), or the selected one cannot answer, which 'unavailable' then explains. Prices
-        are per kWh in 'currency' and may be null when the owner has not entered them. With
-        lowTariffOnly.tariffKnown false, a flag that is on is ignored and the mode charges whatever the
-        hour.
+        are per kWh in 'currency' and may be null when the owner has not entered them. Under spot import
+        the tariff's price is only the distribution: for what a kWh actually costs, use
+        gleanvolt_grid_prices. A Gleanvolt before 1.5 has no price limits and answers lowTariffOnly
+        instead: whether each mode waits for low tariff.
         """)]
     internal static async Task<string> Tariff(GleanvoltClient client, CancellationToken ct)
     {
         // Two calls behind one tool, like the overview: "is it cheap now?" and "will the car wait for
         // it?" are one question to the person asking.
         var tariff = await client.GetAsync(Endpoints.Tariff, ct);
-        var lowTariffOnly = await client.GetAsync(Endpoints.LowTariffOnly, ct);
+        var priceLimit = await client.GetAsync(Endpoints.PriceLimit, ct);
 
+        using (var limits = JsonDocument.Parse(priceLimit))
+        {
+            if (!limits.RootElement.TryGetProperty("error", out _))
+            {
+                return $$"""{"tariff":{{tariff}},"priceLimit":{{priceLimit}}}""";
+            }
+        }
+
+        // Gleanvolt 1.4 and older: no price limits, the two low-tariff-only flags instead.
+        var lowTariffOnly = await client.GetAsync(Endpoints.LowTariffOnly, ct);
         return $$"""{"tariff":{{tariff}},"lowTariffOnly":{{lowTariffOnly}}}""";
     }
 
@@ -53,26 +65,31 @@ internal static class TariffTools
         return $$"""{"settings":{{settings}},"providers":{{providers}}}""";
     }
 
-    [McpServerTool(Name = "gleanvolt_export_prices", Title = "Export prices", ReadOnly = true, OpenWorld = true)]
+    [McpServerTool(Name = "gleanvolt_grid_prices", Title = "Grid prices", ReadOnly = true, OpenWorld = true)]
     [Description("""
-        What the grid pays per exported kWh, slot by slot (5 to 60 minutes each), as the export-price
-        provider published it: every slot overlapping the window, oldest first, tomorrow's once they
-        are out. Use it for "is exporting worth it now/tomorrow?" and "when does export pay best?".
+        What a kWh bought from the grid costs and what a kWh sold to it earns, stretch by stretch, as the
+        owner's pricing on the tariff makes them: importFinalPerKwh is what buying costs with
+        distribution included (the grid price plugin's spot price plus the tariff's price as
+        distribution, or the tariff's own price), importSpotPerKwh the market price under it;
+        exportFinalPerKwh is what selling earns, exportSpotPerKwh the market price. Use it for "is it
+        cheap now?", "when is power cheapest tonight?", "is exporting worth it?" and to choose a max
+        price for gleanvolt_set_price_limit or a targeted charge. The price limits are judged by
+        importFinalPerKwh.
 
         With no bounds it returns today and tomorrow in the installation's local time; 'from' alone
-        runs two days on from it. The window may not exceed 31 days. Prices are per kWh in each slot's
-        currency and MAY BE NEGATIVE: exporting then costs money. An empty list means no export-price
-        provider is set up or nothing is published for the window yet, never a price of zero.
+        runs two days on from it. Prices are per kWh in 'currency', null where not known, and MAY BE
+        NEGATIVE: exporting then costs money, and buying pays. A stretch where nothing is known is left
+        out, so an empty list means no prices, never a price of zero. Gleanvolt 1.5 and later.
 
-        For what past export actually earned, use gleanvolt_energy_day (exportEarnings, and
-        unpricedExportIntervals for windows it had to leave out) or gleanvolt_energy_intervals.
+        For what past import cost and export earned, use gleanvolt_energy_day or
+        gleanvolt_energy_intervals.
         """)]
-    internal static Task<string> ExportPrices(
+    internal static Task<string> GridPrices(
         GleanvoltClient client,
         [Description("Start of the window, ISO-8601 with an offset. Optional.")] string? from = null,
         [Description("End of the window, ISO-8601 with an offset. Optional.")] string? to = null,
         CancellationToken ct = default) =>
-        client.GetAsync($"{Endpoints.ExportPrices}{HistoryTools.Query(("from", from), ("to", to))}", ct);
+        client.GetAsync($"{Endpoints.GridPrices}{HistoryTools.Query(("from", from), ("to", to))}", ct);
 }
 
 /// <summary>
@@ -83,25 +100,81 @@ internal static class TariffTools
 [McpServerToolType]
 internal static class TariffControlTools
 {
-    [McpServerTool(Name = "gleanvolt_set_low_tariff_only", Title = "Wait for low tariff", Destructive = true, Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = "gleanvolt_set_price_limit", Title = "Charge only under a price", Destructive = true, Idempotent = true, OpenWorld = true)]
     [Description("""
-        Make fastNoBattery and/or solarGrid wait for low tariff. This CHANGES HOW THE CAR CHARGES from
-        the next poll, a running charge included -- confirm with the person first.
+        Turn the price limit of fastNoBattery and/or solarGrid on or off, or change its max price. This
+        CHANGES HOW THE CAR CHARGES from the next poll, a running charge included -- confirm with the
+        person first.
 
-        With it on, fastNoBattery waits through high tariff and charges flat out once low tariff starts,
-        and high tariff pauses solarGrid whether or not the sun would cover it. A wait is never taken
-        for a full car. Pass only the mode being changed; the other is left as it is. Turning one on
-        with no tariff set up is accepted, and the answer's tariffKnown=false says it has nothing to
-        act on yet. Does not survive a restart of the controller.
+        With it on, the mode charges only while the import price, distribution included
+        (gleanvolt_grid_prices' importFinalPerKwh), is at most the max price, and waits otherwise, an
+        unknown price included: fastNoBattery then charges flat out once the price falls to the limit,
+        and solarGrid pauses whether or not the sun would cover it. For "low tariff only", set the max
+        price to the tariff's low price (gleanvolt_tariff's priceLimit.lowTariffPricePerKwh). Prices are
+        per kWh in the installation's currency, -100 to 100, and may be negative. Pass only what is
+        changing: the rest is kept as stored, a max price included when a limit is turned on. Kept
+        across a restart of the controller. Gleanvolt 1.5 and later.
         """)]
-    internal static Task<string> SetLowTariffOnly(
+    internal static async Task<string> SetPriceLimit(
         GleanvoltClient client,
-        [Description("True makes fastNoBattery wait for low tariff, false lets it charge whatever the hour. Omit to leave it as it is.")]
-        bool? fastNoBattery = null,
-        [Description("True makes high tariff pause solarGrid, sun or not; false lets it follow the sun at any hour. Omit to leave it as it is.")]
-        bool? solarGrid = null,
-        CancellationToken ct = default) =>
-        client.PutAsync(Endpoints.LowTariffOnly, new Requests.LowTariffOnly { FastNoBattery = fastNoBattery, SolarGrid = solarGrid }, ct);
+        [Description("True turns fastNoBattery's limit on, false off. Omit to leave it as it is.")]
+        bool? fastNoBatteryEnabled = null,
+        [Description("fastNoBattery's max price per kWh. Omit to keep the stored one.")]
+        decimal? fastNoBatteryMaxPricePerKwh = null,
+        [Description("True turns solarGrid's limit on, false off. Omit to leave it as it is.")]
+        bool? solarGridEnabled = null,
+        [Description("solarGrid's max price per kWh. Omit to keep the stored one.")]
+        decimal? solarGridMaxPricePerKwh = null,
+        CancellationToken ct = default)
+    {
+        // Read, then write each mode whole: a limit sent without its price means the low tariff's price,
+        // so turning one on would otherwise replace the owner's max price.
+        var stored = await client.GetAsync(Endpoints.PriceLimit, ct);
+        using var current = JsonDocument.Parse(stored);
+
+        if (current.RootElement.TryGetProperty("error", out _))
+        {
+            return stored;
+        }
+
+        var body = MergePriceLimits(
+            current.RootElement, fastNoBatteryEnabled, fastNoBatteryMaxPricePerKwh, solarGridEnabled, solarGridMaxPricePerKwh);
+        return await client.PutAsync(Endpoints.PriceLimit, body, ct);
+    }
+
+    /// <summary>
+    /// The limits to send: <paramref name="current"/> as GET /charging/price-limit returned it, with only what
+    /// was passed changed. A mode nothing was passed for is not sent, so it is left as it is.
+    /// </summary>
+    internal static Requests.PriceLimits MergePriceLimits(
+        JsonElement current,
+        bool? fastNoBatteryEnabled,
+        decimal? fastNoBatteryMaxPricePerKwh,
+        bool? solarGridEnabled,
+        decimal? solarGridMaxPricePerKwh) =>
+        new()
+        {
+            FastNoBattery = MergeLimit(current, "fastNoBattery", fastNoBatteryEnabled, fastNoBatteryMaxPricePerKwh),
+            SolarGrid = MergeLimit(current, "solarGrid", solarGridEnabled, solarGridMaxPricePerKwh),
+        };
+
+    private static Requests.PriceLimit? MergeLimit(JsonElement current, string mode, bool? enabled, decimal? maxPricePerKwh)
+    {
+        if (enabled is null && maxPricePerKwh is null)
+        {
+            return null;
+        }
+
+        var stored = current.TryGetProperty(mode, out var limit) && limit.ValueKind == JsonValueKind.Object ? limit : default;
+        var storedEnabled = stored.ValueKind == JsonValueKind.Object && stored.TryGetProperty("enabled", out var on)
+            && on.ValueKind == JsonValueKind.True;
+
+        return new Requests.PriceLimit
+        {
+            Enabled = enabled ?? storedEnabled,
+            MaxPricePerKwh = maxPricePerKwh ?? (stored.ValueKind == JsonValueKind.Object ? Price(stored, "maxPricePerKwh") : null),
+        };
+    }
 
     [McpServerTool(Name = "gleanvolt_set_tariff", Title = "Change the tariff", Destructive = true, Idempotent = true, OpenWorld = true)]
     [Description("""

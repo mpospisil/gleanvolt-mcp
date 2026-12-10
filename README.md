@@ -24,9 +24,9 @@ Twelve read tools, always:
 | `gleanvolt_sessions` | Charging sessions in a range |
 | `gleanvolt_session` | One session in full |
 | `gleanvolt_quote_plan` | **Quote a targeted charge without starting it** |
-| `gleanvolt_tariff` | What the grid costs now and ahead, and whether `fastNoBattery` and `solarGrid` wait for low tariff |
+| `gleanvolt_tariff` | What the grid costs now and ahead, and the price limits of `fastNoBattery` and `solarGrid` |
 | `gleanvolt_tariff_settings` | The stored tariff — the low-tariff periods and the prices — and the providers there are |
-| `gleanvolt_export_prices` | What the grid pays per exported kWh, slot by slot, today and tomorrow by default |
+| `gleanvolt_grid_prices` | What a kWh bought costs (distribution included) and a kWh sold earns, final and spot, today and tomorrow by default |
 
 Six more only when writes are enabled:
 
@@ -36,13 +36,20 @@ Six more only when writes are enabled:
 | `gleanvolt_start_targeted` | Commit to a quoted plan |
 | `gleanvolt_stop` | Stop controlled charging |
 | `gleanvolt_set_battery_hold` | Arm or release the home battery's discharge hold |
-| `gleanvolt_set_low_tariff_only` | Make `fastNoBattery` and/or `solarGrid` wait for low tariff |
+| `gleanvolt_set_price_limit` | Make `fastNoBattery` and/or `solarGrid` charge only at or under a max price — only what is passed |
 | `gleanvolt_set_tariff` | Change the tariff: the provider, the low-tariff periods, the prices — only what is passed |
 
 The two tariff writes move no hardware themselves, but they change when the charger runs, so they sit
 behind the same switch as the four that do. `gleanvolt_set_tariff` reads the stored settings first and
 changes only what it was given: the API replaces the prices on every save, so a call that only changed
-the weekend would otherwise wipe them.
+the weekend would otherwise wipe them. `gleanvolt_set_price_limit` does the same for each mode's limit:
+a limit sent without its price means the low tariff's price, so turning one on would otherwise replace
+the owner's max price.
+
+The price limits and the grid prices need Gleanvolt 1.5 (gleanvolt #536–#538). On an older installation
+`gleanvolt_tariff` reports the low-tariff-only flags instead, and `gleanvolt_grid_prices` and
+`gleanvolt_set_price_limit` answer with the API's 404. `lowTariffOnly` on a targeted charge works on
+both; `maxPricePerKwh` only on 1.5.
 
 `gleanvolt_quote_plan` is the tool the surface is built around. A targeted charge can be priced before
 it is committed — how much sun it expects to catch, how much grid it would have to buy and when,
@@ -701,7 +708,7 @@ dotnet test
   near-identical names and it picks wrong. `gleanvolt_overview` folds two calls together because a
   state of charge means little without the pack size.
 - **Parameters are flat, not nested.** The API's targeted request has a nested `editable` object; the
-  tools take `notBefore`, `notAfter`, `maxGridEnergyWh` and `lowTariffOnly` directly, because a model
+  tools take `notBefore`, `notAfter`, `maxGridEnergyWh`, `lowTariffOnly` and `maxPricePerKwh` directly, because a model
   fills flat arguments in correctly far more often than nested ones. `forbiddenWindows` is not exposed for the
   same reason — a list of objects is where flat stops working, and it can be added when something
   actually needs it.
