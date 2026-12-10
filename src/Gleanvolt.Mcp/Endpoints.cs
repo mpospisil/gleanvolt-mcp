@@ -38,13 +38,15 @@ internal static class Endpoints
 
     internal const string LowTariffOnly = "/api/v1/charging/low-tariff-only";
 
+    internal const string PriceLimit = "/api/v1/charging/price-limit";
+
     internal const string Tariff = "/api/v1/tariff";
 
     internal const string TariffProviders = "/api/v1/tariff/providers";
 
     internal const string TariffSettings = "/api/v1/tariff/settings";
 
-    internal const string ExportPrices = "/api/v1/export-prices";
+    internal const string GridPrices = "/api/v1/grid-prices/timeline";
 
     /// <summary>
     /// Every route above with the verb it is called by — the list the contract test walks. Adding a
@@ -67,12 +69,13 @@ internal static class Endpoints
         ("post", Stop),
         ("put", BatteryHold),
         ("get", LowTariffOnly),
-        ("put", LowTariffOnly),
+        ("get", PriceLimit),
+        ("put", PriceLimit),
         ("get", Tariff),
         ("get", TariffProviders),
         ("get", TariffSettings),
         ("put", TariffSettings),
-        ("get", ExportPrices),
+        ("get", GridPrices),
     ];
 
     /// <summary>Substitutes a single path segment, escaped.</summary>

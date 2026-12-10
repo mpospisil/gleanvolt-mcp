@@ -51,12 +51,14 @@ internal static class ServerInstructions
         - As fast as possible, now -> fastNoBattery (grid allowed, home battery held out of it). It can
           stop at an amount, and with fastDepartBy it defers the start so the car is not left full
           overnight.
-        - Only on cheap grid, "at night", "in low tariff" -> fastNoBattery with low tariff only set
-          (gleanvolt_set_low_tariff_only): it waits through high tariff and charges flat out in low. Check
-          gleanvolt_tariff first: with no tariff set up the option has nothing to wait for. The same
-          option on solarGrid pauses it in high tariff, sun or not. For an amount by a time in low tariff
-          only, use targeted with lowTariffOnly=true instead: it waits the same way, and the quote says
-          what does not fit in the low-tariff hours before the departure.
+        - Only on cheap grid, "at night", "in low tariff", "under 3 a kWh" -> fastNoBattery with its price
+          limit on (gleanvolt_set_price_limit): it waits while the import price, distribution included,
+          is above the max price, and charges flat out once it falls to it. For low tariff only, the max
+          price is the tariff's low price (gleanvolt_tariff); gleanvolt_grid_prices says what the prices
+          are and when. The same limit on solarGrid pauses it above the price, sun or not. For an amount
+          by a time under a price, use targeted with maxPricePerKwh (or lowTariffOnly=true for the low
+          tariff's price) instead: it waits the same way, and the quote says what does not fit in the
+          cheap stretches before the departure.
 
         If the request does not settle it -- an amount with no time, "cheap" without saying whether a
         shortfall is acceptable -- ask, rather than picking for them.
@@ -66,9 +68,9 @@ internal static class ServerInstructions
         """
         This server is READ-ONLY. The tools that move hardware or change how it is driven --
         gleanvolt_start, gleanvolt_start_targeted, gleanvolt_stop, gleanvolt_set_battery_hold,
-        gleanvolt_set_low_tariff_only and gleanvolt_set_tariff -- are not registered, so nothing here
-        can start or stop a charge, arm the battery hold, or change the tariff. gleanvolt_tariff and
-        gleanvolt_tariff_settings still read it.
+        gleanvolt_set_price_limit and gleanvolt_set_tariff -- are not registered, so nothing here
+        can start or stop a charge, arm the battery hold, or change the tariff or a price limit.
+        gleanvolt_tariff, gleanvolt_tariff_settings and gleanvolt_grid_prices still read them.
 
         If you are asked to do any of those, do not report that you do not know how, and do not
         improvise with the read tools. Say that this server is running read-only, and that the operator
@@ -81,7 +83,7 @@ internal static class ServerInstructions
     private const string Writable =
         """
         This server CAN move hardware: four of its tools write to a charger and an inverter attached to
-        a real car and a real house, and two more -- gleanvolt_set_low_tariff_only and
+        a real car and a real house, and two more -- gleanvolt_set_price_limit and
         gleanvolt_set_tariff -- change when the charger will run.
 
         Confirm with the person before calling any of them, and say which mode and why. For a targeted

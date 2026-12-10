@@ -120,7 +120,8 @@ public sealed class ServerInstructionsTests
             var flat = System.Text.RegularExpressions.Regex.Replace(instructions, @"\s+", " ");
             Assert.Contains("It takes NO amount", flat, StringComparison.Ordinal);
             Assert.Contains("maxGridEnergyWh=0", instructions, StringComparison.Ordinal);
-            Assert.Contains("lowTariffOnly=true", instructions, StringComparison.Ordinal);
+            Assert.Contains("maxPricePerKwh", instructions, StringComparison.Ordinal);
+            Assert.Contains("gleanvolt_set_price_limit", instructions, StringComparison.Ordinal);
         }
     }
 
@@ -146,12 +147,12 @@ public sealed class ServerInstructionsTests
     {
         var instructions = ServerInstructions.For(allowWrites: false, Transport.Http);
 
-        Assert.Contains("gleanvolt_set_low_tariff_only", instructions, StringComparison.Ordinal);
+        Assert.Contains("gleanvolt_set_price_limit", instructions, StringComparison.Ordinal);
         Assert.Contains("gleanvolt_set_tariff", instructions, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Low_tariff_charging_is_steered_to_the_option_and_to_checking_a_tariff_exists()
+    public void Cheap_grid_charging_is_steered_to_the_price_limit_and_the_low_tariff_price()
     {
         foreach (var allowWrites in new[] { true, false })
         {
@@ -159,8 +160,8 @@ public sealed class ServerInstructionsTests
 
             var flat = System.Text.RegularExpressions.Regex.Replace(instructions, @"\s+", " ");
 
-            Assert.Contains("fastNoBattery with low tariff only set", flat, StringComparison.Ordinal);
-            Assert.Contains("Check gleanvolt_tariff first", flat, StringComparison.Ordinal);
+            Assert.Contains("fastNoBattery with its price limit on", flat, StringComparison.Ordinal);
+            Assert.Contains("the max price is the tariff's low price (gleanvolt_tariff)", flat, StringComparison.Ordinal);
         }
     }
 }

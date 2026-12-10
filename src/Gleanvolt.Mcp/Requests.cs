@@ -62,6 +62,24 @@ internal static class Requests
         [JsonPropertyName("lowTariffOnly")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? LowTariffOnly { get; init; }
+
+        // Gleanvolt 1.5 (gleanvolt #538): wins over lowTariffOnly, which 1.5 reads as this limit at the low
+        // tariff's price and 1.4 still understands -- so low tariff only is sent the old way.
+        [JsonPropertyName("priceLimit")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriceLimit? PriceLimit { get; init; }
+    }
+
+    /// <summary>One mode's price limit: on or off, and the most a kWh bought may cost, distribution included.</summary>
+    internal sealed record PriceLimit
+    {
+        [JsonPropertyName("enabled")]
+        public required bool Enabled { get; init; }
+
+        // Null-ignored: sent without a price, a limit that is on means the low tariff's price.
+        [JsonPropertyName("maxPricePerKwh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? MaxPricePerKwh { get; init; }
     }
 
     /// <summary>How much a fast charge delivers before it stops.</summary>
@@ -105,16 +123,16 @@ internal static class Requests
         public required bool Hold { get; init; }
     }
 
-    /// <summary>Whether fastNoBattery and solarGrid wait for low tariff; a field left null is left as it is.</summary>
-    internal sealed record LowTariffOnly
+    /// <summary>The price limits of fastNoBattery and solarGrid; a mode left null is left as it is.</summary>
+    internal sealed record PriceLimits
     {
         [JsonPropertyName("fastNoBattery")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public bool? FastNoBattery { get; init; }
+        public PriceLimit? FastNoBattery { get; init; }
 
         [JsonPropertyName("solarGrid")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public bool? SolarGrid { get; init; }
+        public PriceLimit? SolarGrid { get; init; }
     }
 
     /// <summary>
@@ -165,10 +183,13 @@ internal static class Requests
         string? notAfter,
         double? maxGridEnergyWh,
         bool? lowTariffOnly,
+        decimal? maxPricePerKwh,
         string? planId)
     {
         var lowTariff = lowTariffOnly == true ? true : (bool?)null;
-        var hasLimits = notBefore is not null || notAfter is not null || maxGridEnergyWh is not null || lowTariff is not null || planId is not null;
+        var priceLimit = maxPricePerKwh is { } max ? new PriceLimit { Enabled = true, MaxPricePerKwh = max } : null;
+        var hasLimits = notBefore is not null || notAfter is not null || maxGridEnergyWh is not null || lowTariff is not null
+            || priceLimit is not null || planId is not null;
 
         return new Targeted
         {
@@ -185,6 +206,7 @@ internal static class Requests
                     NotAfter = notAfter,
                     MaxGridEnergyWh = maxGridEnergyWh,
                     LowTariffOnly = lowTariff,
+                    PriceLimit = priceLimit,
                 }
                 : null,
         };
