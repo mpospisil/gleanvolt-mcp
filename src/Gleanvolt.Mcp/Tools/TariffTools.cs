@@ -22,7 +22,8 @@ internal static class TariffTools
         An empty timeline means NO tariff restriction, never "always low": either no tariff is set up
         (provider None), or the selected one cannot answer, which 'unavailable' then explains. Prices
         are per kWh in 'currency' and may be null when the owner has not entered them. Under spot import
-        the tariff's price is only the distribution: for what a kWh actually costs, use
+        ('importPricing' is spot) the windows' prices are only the distribution, while now's pricePerKwh
+        is the whole price, spot plus distribution; for what a kWh costs ahead, use
         gleanvolt_grid_prices. A Gleanvolt before 1.5 has no price limits and answers lowTariffOnly
         instead: whether each mode waits for low tariff.
         """)]
