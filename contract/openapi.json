@@ -1059,7 +1059,7 @@
           "Gleanvolt"
         ],
         "summary": "Set up grid export control",
-        "description": "The same settings as the Grid export tab: enable or disable export control, switch its dry run, and set the minimum export price and the maximum export power; a field left out is left as it is, and a body with none is 400. Enabled, Gleanvolt switches export by the export price: the inverter's export limit is set to 0 while the price is below the minimum or there is no price for now, and to the maximum export power at or above it. Enabling needs an export price, a grid price plugin or fixed export prices on the tariff (400 without one). Disabling stops that; if Gleanvolt has export off then, the maximum export power is written back at the next poll (in dry run it is not written, and the status reports reason mayStillBeOff until dry run is off). maximumExportPowerKw is the inverter's export limit and can be changed only while export control is disabled (409 while it is enabled): it is written to the inverter at the next poll, like setting it in the SolaX app. Only dry run stops the write; the value is then kept and written once dry run is off. A limit changed in the SolaX app is taken over as the new maximum. It is 0.1 kW up to the inverter's capacity (Pv:InverterCapacityKw) when set, else 655.35 kW: outside that it is 400. priceBasis says which export price the minimum is compared with: final (the default) or spot; spot is 400 while the tariff prices export itself (fixed). The fields are applied in this order: enabled = false, dryRun, the minimum, priceBasis, the maximum, enabled = true; so one request can disable and set the maximum, or set the maximum and enable. A refused field stops the request, and the fields applied before it are kept. The configuration's GridExport:Enabled and GridExport:DryRun only seed the two switches; once set here or on the Grid export tab, the setting is kept. The change is applied at the next poll, within one poll interval. If Gleanvolt is stopped or uninstalled while it has export off, the inverter's export limit stays at 0: disable export control first and wait for the next poll.",
+        "description": "The same settings as the Grid export page: enable or disable export control, switch its dry run, and set the minimum export price and the maximum export power; a field left out is left as it is, and a body with none is 400. Enabled, Gleanvolt switches export by the export price: the inverter's export limit is set to 0 while the price is below the minimum or there is no price for now, and to the maximum export power at or above it. Enabling needs an export price, a grid price plugin or fixed export prices on the tariff (400 without one). Disabling stops that; if Gleanvolt has export off then, the maximum export power is written back at the next poll (in dry run it is not written, and the status reports reason mayStillBeOff until dry run is off). maximumExportPowerKw is the inverter's export limit and can be changed only while export control is disabled (409 while it is enabled): it is written to the inverter at the next poll, like setting it in the SolaX app. Only dry run stops the write; the value is then kept and written once dry run is off. A limit changed in the SolaX app is taken over as the new maximum. It is 0.1 kW up to the inverter's capacity (Pv:InverterCapacityKw) when set, else 655.35 kW: outside that it is 400. priceBasis says which export price the minimum is compared with: final (the default) or spot; spot is 400 while the tariff prices export itself (fixed). The fields are applied in this order: enabled = false, dryRun, the minimum, priceBasis, the maximum, enabled = true; so one request can disable and set the maximum, or set the maximum and enable. A refused field stops the request, and the fields applied before it are kept. The configuration's GridExport:Enabled and GridExport:DryRun only seed the two switches; once set here or on the Grid export page, the setting is kept. The change is applied at the next poll, within one poll interval. If Gleanvolt is stopped or uninstalled while it has export off, the inverter's export limit stays at 0: disable export control first and wait for the next poll.",
         "operationId": "setGridExportSettings",
         "requestBody": {
           "content": {
@@ -3014,7 +3014,7 @@
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "Whether export control is enabled (on the Grid export tab or through `PUT /grid-export/settings`): Gleanvolt then switches export by the export price."
+            "description": "Whether export control is enabled (on the Grid export page or through `PUT /grid-export/settings`): Gleanvolt then switches export by the export price."
           },
           "supported": {
             "type": "boolean",
@@ -3089,7 +3089,7 @@
               "number",
               "string"
             ],
-            "description": "The maximum export power, in kW: the inverter's export limit as saved here or on the Grid export tab, or as read from the inverter (a limit changed in the SolaX app is taken over). While export control is enabled Gleanvolt switches export between 0 and this value. Null until it is saved or read from the inverter.",
+            "description": "The maximum export power, in kW: the inverter's export limit as saved here or on the Grid export page, or as read from the inverter (a limit changed in the SolaX app is taken over). While export control is enabled Gleanvolt switches export between 0 and this value. Null until it is saved or read from the inverter.",
             "format": "double"
           },
           "inverterLimitKw": {
@@ -3158,7 +3158,7 @@
             ]
           }
         },
-        "description": "Changes to grid export control, the same as on the Grid export tab: its two switches, the minimum price and the\nmaximum export power. A field left out is left as it is. Each takes effect at the next poll; the configuration's\n`GridExport:Enabled`/`DryRun` only seed the switches."
+        "description": "Changes to grid export control, the same as on the Grid export page: its two switches, the minimum price and the\nmaximum export power. A field left out is left as it is. Each takes effect at the next poll; the configuration's\n`GridExport:Enabled`/`DryRun` only seed the switches."
       },
       "GridPriceSeriesResponse": {
         "required": [
@@ -3285,7 +3285,8 @@
           "fixed",
           "spot"
         ],
-        "description": "How one direction of grid energy is priced (the grid-price design, 2026-12-10).\n\n- `fixed`: The tariff's own prices are the whole price: import's low/high price, export's low/high export price.\n\n- `spot`: The grid price plugin's price. For import, the tariff's low/high price is then distribution and is added to it; for export the plugin's price is the whole price."
+        "description": "How one direction of grid energy is priced (the grid-price design, 2026-12-10).\n\n- `fixed`: The tariff's own prices are the whole price: import's low/high price, export's low/high export price.\n\n- `spot`: The grid price plugin's price. For import, the tariff's low/high price is then distribution and is added to it; for export the plugin's price is the whole price.",
+        "default": "fixed"
       },
       "GridSlotPriceResponse": {
         "required": [
@@ -5467,7 +5468,7 @@
               "number",
               "string"
             ],
-            "description": "What a grid kWh costs now, or null without prices.",
+            "description": "What a grid kWh costs now, as the grid prices resolve it: under spot import the plugin's price plus distribution,\notherwise the tariff's price. Null when not known.",
             "format": "double"
           },
           "until": {
@@ -5642,6 +5643,10 @@
             ],
             "description": "When the external provider's windows arrived, or null.",
             "format": "date-time"
+          },
+          "importPricing": {
+            "description": "How import is priced. Under `Spot` the tariff's prices (the windows', decimal? TariffResponse.LowPricePerKwh and\ndecimal? TariffResponse.HighPricePerKwh) are the distribution only, and the grid price plugin's price is added to them;\n`now.pricePerKwh` is always the whole price. GET /grid-prices/timeline has it for every stretch.",
+            "$ref": "#/components/schemas/GridPricing"
           }
         },
         "description": "What grid energy costs when (issue #265): the selected tariff strategy's timeline, the rate now and\nwhen it changes. Prices are per kWh in string TariffResponse.Currency, the one figure here that is not a\nbase unit: it is money, and the installation's currency is configuration, not a conversion.\n\nNo timeline is no restriction, never \"always low\": IReadOnlyList&lt;TariffWindowResponse&gt; TariffResponse.Windows is empty and\nTariffNowResponse? TariffResponse.Now null when the provider is None, and when the selected one cannot answer,\nwhich string? TariffResponse.Unavailable then says."
@@ -5841,7 +5846,7 @@
               "number",
               "string"
             ],
-            "description": "The price throughout it: the window's own, or its rate's shared one; null without either.",
+            "description": "The tariff's price throughout it: the window's own, or its rate's shared one; null without either. Under spot import\nit is the distribution only (see GridPricing TariffResponse.ImportPricing).",
             "format": "double"
           },
           "exportPricePerKwh": {
