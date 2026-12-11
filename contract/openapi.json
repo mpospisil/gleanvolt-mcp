@@ -5645,11 +5645,11 @@
             "format": "date-time"
           },
           "importPricing": {
-            "description": "How import is priced. Under `Spot` the tariff's prices (the windows', decimal? TariffResponse.LowPricePerKwh and\ndecimal? TariffResponse.HighPricePerKwh) are the distribution only, and the grid price plugin's price is added to them;\n`now.pricePerKwh` is always the whole price. GET /grid-prices/timeline has it for every stretch.",
+            "description": "How import is priced. Under `spot` the tariff's prices (the windows', `lowPricePerKwh` and\n`highPricePerKwh`) are the distribution only, and the grid price plugin's price is added to them;\n`now.pricePerKwh` is always the whole price. GET /grid-prices/timeline has it for every stretch.",
             "$ref": "#/components/schemas/GridPricing"
           }
         },
-        "description": "What grid energy costs when (issue #265): the selected tariff strategy's timeline, the rate now and\nwhen it changes. Prices are per kWh in string TariffResponse.Currency, the one figure here that is not a\nbase unit: it is money, and the installation's currency is configuration, not a conversion.\n\nNo timeline is no restriction, never \"always low\": IReadOnlyList&lt;TariffWindowResponse&gt; TariffResponse.Windows is empty and\nTariffNowResponse? TariffResponse.Now null when the provider is None, and when the selected one cannot answer,\nwhich string? TariffResponse.Unavailable then says."
+        "description": "What grid energy costs when (issue #265): the selected tariff strategy's timeline, the rate now and\nwhen it changes. Prices are per kWh in `currency`, the one figure here that is not a\nbase unit: it is money, and the installation's currency is configuration, not a conversion.\n\nNo timeline is no restriction, never \"always low\": windows is empty and\nnow null when the provider is None, and when the selected one cannot answer,\nwhich unavailable then says."
       },
       "TariffSettingsRequest": {
         "required": [
@@ -5846,7 +5846,7 @@
               "number",
               "string"
             ],
-            "description": "The tariff's price throughout it: the window's own, or its rate's shared one; null without either. Under spot import\nit is the distribution only (see GridPricing TariffResponse.ImportPricing).",
+            "description": "The tariff's price throughout it: the window's own, or its rate's shared one; null without either. Under spot import\nit is the distribution only (see the tariff's `importPricing`).",
             "format": "double"
           },
           "exportPricePerKwh": {
