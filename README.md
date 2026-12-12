@@ -52,9 +52,10 @@ The price limits and the grid prices need Gleanvolt 1.5 (gleanvolt #536–#538).
 both; `maxPricePerKwh` only on 1.5.
 
 On a targeted charge, `lowTariffOnly=true` turns the price limit on: the one value, or the tariff's low
-price while none is set. A quote's `maxPricePerKwh` counts only while no value is set, and starting with
-it replaces the value for every mode, so to plan under a different price, set it with
-`gleanvolt_set_price_limit` first and quote and start with `lowTariffOnly=true`.
+price while none is set. A quote's own `maxPricePerKwh` plans with it, and starting with it replaces the
+value for every mode, so to plan under a different price, set it with `gleanvolt_set_price_limit` first
+and quote and start with `lowTariffOnly=true`. A Gleanvolt from before gleanvolt #561 quotes with the stored
+value instead while one is set, so the two differ there.
 
 `gleanvolt_quote_plan` is the tool the surface is built around. A targeted charge can be priced before
 it is committed — how much sun it expects to catch, how much grid it would have to buy and when,

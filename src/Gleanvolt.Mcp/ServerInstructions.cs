@@ -60,7 +60,8 @@ internal static class ServerInstructions
           amount by a time under a price, use targeted with lowTariffOnly=true, which turns the same
           limit on for that charge: it waits the same way, and the quote says what does not fit in the
           cheap stretches before the departure. To plan under a different price, change the value with
-          gleanvolt_set_price_limit first: a quote's maxPricePerKwh is ignored while a value is set.
+          gleanvolt_set_price_limit first: starting with a maxPricePerKwh of its own replaces the value
+          for every mode, and a Gleanvolt from before gleanvolt #561 quotes it at the stored value.
 
         If the request does not settle it -- an amount with no time, "cheap" without saying whether a
         shortfall is acceptable -- ask, rather than picking for them.
