@@ -92,9 +92,9 @@ internal static class ControlTools
         string? notAfter = null,
         [Description("The most that may be bought over the whole plan, in watt-hours. Zero means sun only.")]
         double? maxGridEnergyWh = null,
-        [Description("true to charge in low tariff only: waits while the import price is above the tariff's low price, sun or not. Must match what was quoted.")]
+        [Description("true turns the price limit on for this charge: the one value every mode shares, or the tariff's low price while none is set; waits while the import price is above it, sun or not. Must match what was quoted.")]
         bool? lowTariffOnly = null,
-        [Description("The most a kWh bought may cost, distribution included, per kWh in the installation's currency. Wins over lowTariffOnly. Must match what was quoted. Gleanvolt 1.5 and later.")]
+        [Description("The most a kWh bought may cost, distribution included, per kWh in the installation's currency. Starting with it REPLACES the price limit for every mode (gleanvolt #558); prefer gleanvolt_set_price_limit and lowTariffOnly=true. Wins over lowTariffOnly. Must match what was quoted. Gleanvolt 1.5 and later.")]
         decimal? maxPricePerKwh = null,
         [Description("The planId from the quote this is committing to. Advisory: the response reports whether the forecast has moved since, and a start never fails because of it.")]
         string? planId = null,

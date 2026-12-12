@@ -161,7 +161,8 @@ public sealed class ServerInstructionsTests
             var flat = System.Text.RegularExpressions.Regex.Replace(instructions, @"\s+", " ");
 
             Assert.Contains("fastNoBattery with its price limit on", flat, StringComparison.Ordinal);
-            Assert.Contains("the max price is the tariff's low price (gleanvolt_tariff)", flat, StringComparison.Ordinal);
+            Assert.Contains("the value is the tariff's low price (gleanvolt_tariff)", flat, StringComparison.Ordinal);
+            Assert.Contains("ONE value for every mode", flat, StringComparison.Ordinal);
         }
     }
 }

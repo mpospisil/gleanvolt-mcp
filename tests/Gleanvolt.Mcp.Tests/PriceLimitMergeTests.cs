@@ -4,47 +4,44 @@ using Gleanvolt.Mcp.Tools;
 namespace Gleanvolt.Mcp.Tests;
 
 /// <summary>
-/// gleanvolt_set_price_limit changes only what it is given (gleanvolt #538). The API takes each mode's limit
-/// whole, and a limit sent without its price means the low tariff's price, so the half not being changed
-/// has to go back as stored: turning a limit on must not quietly replace the owner's max price.
+/// gleanvolt_set_price_limit sends only what it is given (gleanvolt #558). The price limit is one value for every
+/// mode, and each mode only turns it on or off, so a mode switched on keeps the stored value without being sent it.
+/// A per-mode max price is deprecated in the API and is never sent.
 /// </summary>
 public sealed class PriceLimitMergeTests
 {
-    private static readonly JsonElement Stored = JsonDocument.Parse("""
-        {
-          "fastNoBattery": { "enabled": false, "maxPricePerKwh": 3.0 },
-          "solarGrid": { "enabled": true, "maxPricePerKwh": 2.5 },
-          "lowTariffPricePerKwh": 2.5,
-          "currency": "CZK"
-        }
-        """).RootElement.Clone();
-
     private static JsonElement Sent(Requests.PriceLimits body) =>
         JsonSerializer.SerializeToElement(body, GleanvoltClient.Json);
 
     [Fact]
-    public void TurningALimitOnKeepsItsMaxPrice()
+    public void SettingTheValueSendsOneValueAndNoMode()
     {
-        var sent = Sent(TariffControlTools.MergePriceLimits(Stored, fastNoBatteryEnabled: true, null, null, null));
+        var sent = Sent(TariffControlTools.PriceLimitRequest(maxPricePerKwh: 1.75m, null, null));
 
-        Assert.True(sent.GetProperty("fastNoBattery").GetProperty("enabled").GetBoolean());
-        Assert.Equal(3.0m, sent.GetProperty("fastNoBattery").GetProperty("maxPricePerKwh").GetDecimal());
-    }
-
-    [Fact]
-    public void ChangingAMaxPriceKeepsTheSwitch()
-    {
-        var sent = Sent(TariffControlTools.MergePriceLimits(Stored, null, null, null, solarGridMaxPricePerKwh: 1.75m));
-
-        Assert.True(sent.GetProperty("solarGrid").GetProperty("enabled").GetBoolean());
-        Assert.Equal(1.75m, sent.GetProperty("solarGrid").GetProperty("maxPricePerKwh").GetDecimal());
-    }
-
-    [Fact]
-    public void AModeNotMentionedIsNotSent()
-    {
-        var sent = Sent(TariffControlTools.MergePriceLimits(Stored, fastNoBatteryEnabled: false, null, null, null));
-
+        Assert.Equal(1.75m, sent.GetProperty("maxPricePerKwh").GetDecimal());
+        Assert.False(sent.TryGetProperty("fastNoBattery", out _));
         Assert.False(sent.TryGetProperty("solarGrid", out _));
+    }
+
+    [Fact]
+    public void TurningAModeOnSendsOnlyItsSwitch()
+    {
+        var sent = Sent(TariffControlTools.PriceLimitRequest(null, fastNoBatteryEnabled: true, null));
+
+        var fast = sent.GetProperty("fastNoBattery");
+        Assert.True(fast.GetProperty("enabled").GetBoolean());
+        Assert.False(fast.TryGetProperty("maxPricePerKwh", out _));
+        Assert.False(sent.TryGetProperty("maxPricePerKwh", out _));
+        Assert.False(sent.TryGetProperty("solarGrid", out _));
+    }
+
+    [Fact]
+    public void TheValueAndASwitchGoTogether()
+    {
+        var sent = Sent(TariffControlTools.PriceLimitRequest(3.574m, null, solarGridEnabled: false));
+
+        Assert.Equal(3.574m, sent.GetProperty("maxPricePerKwh").GetDecimal());
+        Assert.False(sent.GetProperty("solarGrid").GetProperty("enabled").GetBoolean());
+        Assert.False(sent.TryGetProperty("fastNoBattery", out _));
     }
 }
