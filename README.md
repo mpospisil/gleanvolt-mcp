@@ -37,7 +37,7 @@ Six more only when writes are enabled:
 | `gleanvolt_stop` | Stop controlled charging |
 | `gleanvolt_set_battery_hold` | Arm or release the home battery's discharge hold |
 | `gleanvolt_set_price_limit` | Make `fastNoBattery` and/or `solarGrid` charge only at or under a max price — only what is passed |
-| `gleanvolt_set_tariff` | Change the tariff: the provider, the low-tariff periods, the prices — only what is passed |
+| `gleanvolt_set_tariff` | Change the tariff: the provider, the low-tariff periods, the prices and the spot-import distribution — only what is passed |
 
 The two tariff writes move no hardware themselves, but they change when the charger runs, so they sit
 behind the same switch as the four that do. `gleanvolt_set_tariff` reads the stored settings first and

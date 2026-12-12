@@ -153,6 +153,20 @@ internal static class Requests
         [JsonPropertyName("highPricePerKwh")]
         public decimal? HighPricePerKwh { get; init; }
 
+        // Sent only when the installation reports one (Gleanvolt 1.5): with it, the API takes the
+        // distribution as sent, an absent one clearing it, so the tool always sends both with it.
+        [JsonPropertyName("importPricing")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ImportPricing { get; init; }
+
+        [JsonPropertyName("distributionLowPerKwh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? DistributionLowPerKwh { get; init; }
+
+        [JsonPropertyName("distributionHighPerKwh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? DistributionHighPerKwh { get; init; }
+
         [JsonPropertyName("settings")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyDictionary<string, object>? Settings { get; init; }
