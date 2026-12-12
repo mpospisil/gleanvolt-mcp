@@ -22,9 +22,9 @@ internal static class TariffTools
         An empty timeline means NO tariff restriction, never "always low": either no tariff is set up
         (provider None), or the selected one cannot answer, which 'unavailable' then explains. Prices
         are per kWh in 'currency' and may be null when the owner has not entered them. Under spot import
-        ('importPricing' is spot) the windows' prices are only the distribution, while now's pricePerKwh
-        is the whole price, spot plus distribution; for what a kWh costs ahead, use
-        gleanvolt_grid_prices. A Gleanvolt before 1.5 has no price limits and answers lowTariffOnly
+        ('importPricing' is spot) the windows' prices, and lowPricePerKwh/highPricePerKwh here, are only
+        the distribution, while now's pricePerKwh is the whole price, spot plus distribution; for what a
+        kWh costs ahead, use gleanvolt_grid_prices. A Gleanvolt before 1.5 has no price limits and answers lowTariffOnly
         instead: whether each mode waits for low tariff.
         """)]
     internal static async Task<string> Tariff(GleanvoltClient client, CancellationToken ct)
@@ -49,8 +49,11 @@ internal static class TariffTools
 
     [McpServerTool(Name = "gleanvolt_tariff_settings", Title = "Stored tariff settings", ReadOnly = true, OpenWorld = true)]
     [Description("""
-        The tariff as the owner stored it: which provider is selected, the low and high price per kWh,
-        and each provider's own settings by key -- for the 'table' provider, the low-tariff periods for
+        The tariff as the owner stored it: which provider is selected, how import is priced
+        ('importPricing': fixed or spot), the fixed low and high price per kWh (lowPricePerKwh,
+        highPricePerKwh), the distribution added to the spot price under spot import
+        (distributionLowPerKwh, distributionHighPerKwh; Gleanvolt 1.5 and later), and each provider's
+        own settings by key -- for the 'table' provider, the low-tariff periods for
         weekdays (Mon-Fri) and the weekend (Sat-Sun) as HH:mm pairs, where an end of 24:00 means the end
         of the day and a night tariff is two rows, 22:00-24:00 and 00:00-06:00. Also the providers this
         installation has.
@@ -187,7 +190,11 @@ internal static class TariffControlTools
         local time, only the LOW-tariff ones (every other minute is high tariff); an end may be 24:00,
         and a period over midnight is TWO rows, 22:00-24:00 and 00:00-06:00. Passing periods without a
         provider selects 'Table'. A list given replaces that list; the other list is kept. To clear
-        a list, pass it empty. Prices are per kWh in the installation's currency.
+        a list, pass it empty. Prices are per kWh in the installation's currency. The low and high
+        prices are the whole price on fixed import; under spot import what is added to the spot price is
+        the distribution, set with distributionLowPerKwh/distributionHighPerKwh -- check 'importPricing'
+        in gleanvolt_tariff_settings to know which pair the person means. Both pairs are stored, and
+        only the one the import pricing uses counts.
 
         A mistake is refused with a 400 that names each field and row ('table.weekday', row 1) and
         stores nothing -- read it, correct the call, and try again.
@@ -200,14 +207,19 @@ internal static class TariffControlTools
         Requests.TariffPeriod[]? weekday = null,
         [Description("Low-tariff periods on Saturday and Sunday, each {start, end} as HH:mm. Omit to keep the stored list.")]
         Requests.TariffPeriod[]? weekend = null,
-        [Description("The low-tariff price per kWh. Omit to keep the stored price.")]
+        [Description("The low-tariff price per kWh, the whole price on fixed import. Omit to keep the stored price.")]
         decimal? lowPricePerKwh = null,
-        [Description("The high-tariff price per kWh. Omit to keep the stored price.")]
+        [Description("The high-tariff price per kWh, the whole price on fixed import. Omit to keep the stored price.")]
         decimal? highPricePerKwh = null,
+        [Description("The low-tariff distribution per kWh, added to the spot price under spot import. Omit to keep the stored one. Gleanvolt 1.5 and later.")]
+        decimal? distributionLowPerKwh = null,
+        [Description("The high-tariff distribution per kWh, added to the spot price under spot import. Omit to keep the stored one. Gleanvolt 1.5 and later.")]
+        decimal? distributionHighPerKwh = null,
         CancellationToken ct = default)
     {
-        // Read, then write the whole: the API's PUT replaces the selection and both prices, so a call
-        // that changed only the weekend would otherwise wipe the prices.
+        // Read, then write the whole: the API's PUT replaces the selection and both prices, and the
+        // distribution whenever the import pricing is sent, so a call that changed only the weekend
+        // would otherwise wipe them.
         var stored = await client.GetAsync(Endpoints.TariffSettings, ct);
         using var current = JsonDocument.Parse(stored);
 
@@ -216,14 +228,18 @@ internal static class TariffControlTools
             return stored;
         }
 
-        var body = Merge(current.RootElement, provider, weekday, weekend, lowPricePerKwh, highPricePerKwh);
+        var body = Merge(
+            current.RootElement, provider, weekday, weekend, lowPricePerKwh, highPricePerKwh, distributionLowPerKwh, distributionHighPerKwh);
         return await client.PutAsync(Endpoints.TariffSettings, body, ct);
     }
 
     /// <summary>
     /// The settings to send: <paramref name="current"/> as GET /tariff/settings returned it, with only
     /// what was passed changed. Periods for one list keep the other, and periods with no provider select
-    /// the table, which is what somebody typing their low-tariff times means.
+    /// the table, which is what somebody typing their low-tariff times means. The import pricing goes back
+    /// as stored, with the distribution beside it: the API takes the distribution only with the import
+    /// pricing, and clears what is not sent. An installation that reports no import pricing (before 1.5)
+    /// is sent neither.
     /// </summary>
     internal static Requests.TariffSettings Merge(
         JsonElement current,
@@ -231,7 +247,9 @@ internal static class TariffControlTools
         Requests.TariffPeriod[]? weekday,
         Requests.TariffPeriod[]? weekend,
         decimal? lowPricePerKwh,
-        decimal? highPricePerKwh)
+        decimal? highPricePerKwh,
+        decimal? distributionLowPerKwh = null,
+        decimal? distributionHighPerKwh = null)
     {
         var periodsGiven = weekday is not null || weekend is not null;
         var table = current.TryGetProperty("settings", out var sections) && sections.ValueKind == JsonValueKind.Object
@@ -239,11 +257,16 @@ internal static class TariffControlTools
                 ? section
                 : default;
 
+        var importPricing = Text(current, "importPricing");
+
         return new Requests.TariffSettings
         {
             Provider = provider ?? (periodsGiven ? "Table" : Text(current, "provider") ?? "None"),
             LowPricePerKwh = lowPricePerKwh ?? Price(current, "lowPricePerKwh"),
             HighPricePerKwh = highPricePerKwh ?? Price(current, "highPricePerKwh"),
+            ImportPricing = importPricing,
+            DistributionLowPerKwh = importPricing is null ? null : distributionLowPerKwh ?? Price(current, "distributionLowPerKwh"),
+            DistributionHighPerKwh = importPricing is null ? null : distributionHighPerKwh ?? Price(current, "distributionHighPerKwh"),
             Settings = periodsGiven
                 ? new Dictionary<string, object>
                 {

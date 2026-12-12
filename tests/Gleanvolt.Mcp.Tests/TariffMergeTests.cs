@@ -97,4 +97,56 @@ public sealed class TariffMergeTests
         Assert.Equal(0, sent.GetProperty("settings").GetProperty("table").GetProperty("weekday").GetArrayLength());
         Assert.Equal(1, sent.GetProperty("settings").GetProperty("table").GetProperty("weekend").GetArrayLength());
     }
+
+    // gleanvolt #559: under spot import the distribution is stored apart from the fixed prices, and
+    // the API takes it only with the import pricing, clearing what is not sent.
+    private static readonly JsonElement Spot = Stored("""
+        {
+          "provider": "Table",
+          "lowPricePerKwh": 2.10,
+          "highPricePerKwh": 4.80,
+          "importPricing": "spot",
+          "distributionLowPerKwh": 0.45,
+          "distributionHighPerKwh": 1.20,
+          "settings": {},
+          "warnings": []
+        }
+        """);
+
+    [Fact]
+    public void ChangingTheDistributionKeepsTheFixedPricesAndTheImportPricing()
+    {
+        var sent = Sent(TariffControlTools.Merge(
+            Spot, provider: null, weekday: null, weekend: null, lowPricePerKwh: null, highPricePerKwh: null,
+            distributionLowPerKwh: 0.50m, distributionHighPerKwh: null));
+
+        Assert.Equal("spot", sent.GetProperty("importPricing").GetString());
+        Assert.Equal(0.50m, sent.GetProperty("distributionLowPerKwh").GetDecimal());
+        Assert.Equal(1.20m, sent.GetProperty("distributionHighPerKwh").GetDecimal());
+        Assert.Equal(2.10m, sent.GetProperty("lowPricePerKwh").GetDecimal());
+        Assert.Equal(4.80m, sent.GetProperty("highPricePerKwh").GetDecimal());
+    }
+
+    [Fact]
+    public void AnyOtherChangeSendsTheStoredDistributionBackSoItIsNotCleared()
+    {
+        var sent = Sent(TariffControlTools.Merge(Spot, provider: null, weekday: Afternoon, weekend: null, lowPricePerKwh: 1.90m, highPricePerKwh: null));
+
+        Assert.Equal("spot", sent.GetProperty("importPricing").GetString());
+        Assert.Equal(0.45m, sent.GetProperty("distributionLowPerKwh").GetDecimal());
+        Assert.Equal(1.20m, sent.GetProperty("distributionHighPerKwh").GetDecimal());
+    }
+
+    [Fact]
+    public void AnInstallationWithNoImportPricingIsSentNeitherItNorADistribution()
+    {
+        // Before 1.5: no import pricing to send back, and no distribution for it to take.
+        var sent = Sent(TariffControlTools.Merge(
+            Night, provider: null, weekday: null, weekend: null, lowPricePerKwh: null, highPricePerKwh: null,
+            distributionLowPerKwh: 0.50m, distributionHighPerKwh: null));
+
+        Assert.False(sent.TryGetProperty("importPricing", out _));
+        Assert.False(sent.TryGetProperty("distributionLowPerKwh", out _));
+        Assert.False(sent.TryGetProperty("distributionHighPerKwh", out _));
+    }
 }
