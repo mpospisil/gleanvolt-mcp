@@ -53,12 +53,15 @@ internal static class ServerInstructions
           overnight.
         - Only on cheap grid, "at night", "in low tariff", "under 3 a kWh" -> fastNoBattery with its price
           limit on (gleanvolt_set_price_limit): it waits while the import price, distribution included,
-          is above the max price, and charges flat out once it falls to it. For low tariff only, the max
-          price is the tariff's low price (gleanvolt_tariff); gleanvolt_grid_prices says what the prices
-          are and when. The same limit on solarGrid pauses it above the price, sun or not. For an amount
-          by a time under a price, use targeted with maxPricePerKwh (or lowTariffOnly=true for the low
-          tariff's price) instead: it waits the same way, and the quote says what does not fit in the
-          cheap stretches before the departure.
+          is above the limit, and charges flat out once it falls to it. The price limit is ONE value for
+          every mode; each mode only turns it on or off. For low tariff only on a fixed import price,
+          the value is the tariff's low price (gleanvolt_tariff); gleanvolt_grid_prices says what the
+          prices are and when. The same limit on solarGrid pauses it above the price, sun or not. For an
+          amount by a time under a price, use targeted with lowTariffOnly=true, which turns the same
+          limit on for that charge: it waits the same way, and the quote says what does not fit in the
+          cheap stretches before the departure. To plan under a different price, change the value with
+          gleanvolt_set_price_limit first: starting with a maxPricePerKwh of its own replaces the value
+          for every mode, and a Gleanvolt from before gleanvolt #561 quotes it at the stored value.
 
         If the request does not settle it -- an amount with no time, "cheap" without saying whether a
         shortfall is acceptable -- ask, rather than picking for them.

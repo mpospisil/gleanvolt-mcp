@@ -24,7 +24,7 @@ Twelve read tools, always:
 | `gleanvolt_sessions` | Charging sessions in a range |
 | `gleanvolt_session` | One session in full |
 | `gleanvolt_quote_plan` | **Quote a targeted charge without starting it** |
-| `gleanvolt_tariff` | What the grid costs now and ahead, and the price limits of `fastNoBattery` and `solarGrid` |
+| `gleanvolt_tariff` | What the grid costs now and ahead, and the price limit: its one value, and whether `fastNoBattery` and `solarGrid` have it on |
 | `gleanvolt_tariff_settings` | The stored tariff — the low-tariff periods and the prices — and the providers there are |
 | `gleanvolt_grid_prices` | What a kWh bought costs (distribution included) and a kWh sold earns, final and spot, today and tomorrow by default |
 
@@ -36,20 +36,26 @@ Six more only when writes are enabled:
 | `gleanvolt_start_targeted` | Commit to a quoted plan |
 | `gleanvolt_stop` | Stop controlled charging |
 | `gleanvolt_set_battery_hold` | Arm or release the home battery's discharge hold |
-| `gleanvolt_set_price_limit` | Make `fastNoBattery` and/or `solarGrid` charge only at or under a max price — only what is passed |
+| `gleanvolt_set_price_limit` | Set the price limit, one value for every mode, and turn it on or off for `fastNoBattery` and/or `solarGrid` — only what is passed |
 | `gleanvolt_set_tariff` | Change the tariff: the provider, the low-tariff periods, the prices and the spot-import distribution — only what is passed |
 
 The two tariff writes move no hardware themselves, but they change when the charger runs, so they sit
 behind the same switch as the four that do. `gleanvolt_set_tariff` reads the stored settings first and
 changes only what it was given: the API replaces the prices on every save, so a call that only changed
-the weekend would otherwise wipe them. `gleanvolt_set_price_limit` does the same for each mode's limit:
-a limit sent without its price means the low tariff's price, so turning one on would otherwise replace
-the owner's max price.
+the weekend would otherwise wipe them. `gleanvolt_set_price_limit` needs no read: since gleanvolt #558 the
+price limit is one value for every mode and each mode only turns it on or off, so the tool sends just the
+value and the switches it was given, and a mode turned on uses the stored value.
 
 The price limits and the grid prices need Gleanvolt 1.5 (gleanvolt #536–#538). On an older installation
 `gleanvolt_tariff` reports the low-tariff-only flags instead, and `gleanvolt_grid_prices` and
 `gleanvolt_set_price_limit` answer with the API's 404. `lowTariffOnly` on a targeted charge works on
 both; `maxPricePerKwh` only on 1.5.
+
+On a targeted charge, `lowTariffOnly=true` turns the price limit on: the one value, or the tariff's low
+price while none is set. A quote's own `maxPricePerKwh` plans with it, and starting with it replaces the
+value for every mode, so to plan under a different price, set it with `gleanvolt_set_price_limit` first
+and quote and start with `lowTariffOnly=true`. A Gleanvolt from before gleanvolt #561 quotes with the stored
+value instead while one is set, so the two differ there.
 
 `gleanvolt_quote_plan` is the tool the surface is built around. A targeted charge can be priced before
 it is committed — how much sun it expects to catch, how much grid it would have to buy and when,

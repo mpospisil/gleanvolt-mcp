@@ -16,8 +16,9 @@ internal static class TariffTools
     [Description("""
         What the grid costs when: the rate now (low or high), its price per kWh and when it next
         changes, the low and high stretches as far ahead as the tariff is known (today and tomorrow for
-        the owner's table), and the price limits of fastNoBattery and solarGrid: whether each is on and
-        its max price per kWh, with the tariff's low price (what "low tariff only" means as a limit).
+        the owner's table), and the price limit: the one value every mode shares (maxPricePerKwh, null
+        while none is set), whether fastNoBattery and solarGrid have it on, and the tariff's low price
+        (what "low tariff only" means on a fixed import price).
 
         An empty timeline means NO tariff restriction, never "always low": either no tariff is set up
         (provider None), or the selected one cannot answer, which 'unavailable' then explains. Prices
@@ -106,79 +107,44 @@ internal static class TariffControlTools
 {
     [McpServerTool(Name = "gleanvolt_set_price_limit", Title = "Charge only under a price", Destructive = true, Idempotent = true, OpenWorld = true)]
     [Description("""
-        Turn the price limit of fastNoBattery and/or solarGrid on or off, or change its max price. This
-        CHANGES HOW THE CAR CHARGES from the next poll, a running charge included -- confirm with the
-        person first.
+        Set the price limit, or turn it on or off for fastNoBattery and/or solarGrid. This CHANGES HOW
+        THE CAR CHARGES from the next poll, a running charge included -- confirm with the person first.
 
-        With it on, the mode charges only while the import price, distribution included
-        (gleanvolt_grid_prices' importFinalPerKwh), is at most the max price, and waits otherwise, an
-        unknown price included: fastNoBattery then charges flat out once the price falls to the limit,
-        and solarGrid pauses whether or not the sun would cover it. For "low tariff only", set the max
-        price to the tariff's low price (gleanvolt_tariff's priceLimit.lowTariffPricePerKwh). Prices are
-        per kWh in the installation's currency, -100 to 100, and may be negative. Pass only what is
-        changing: the rest is kept as stored, a max price included when a limit is turned on. Kept
-        across a restart of the controller. Gleanvolt 1.5 and later.
+        The price limit is ONE value for every mode (maxPricePerKwh); each mode only turns it on or off.
+        A new value also reaches a running targeted charge that has its limit on. With it on, the mode
+        charges only while the import price, distribution included (gleanvolt_grid_prices'
+        importFinalPerKwh), is at most the limit, and waits otherwise, an unknown price included:
+        fastNoBattery then charges flat out once the price falls to the limit, and solarGrid pauses
+        whether or not the sun would cover it. For "low tariff only" on a fixed import price, set the
+        value to the tariff's low price (gleanvolt_tariff's priceLimit.lowTariffPricePerKwh); on spot
+        import there is no single low price. Prices are per kWh in the installation's currency, -100 to
+        100, and may be negative. Turning a mode on needs a value set and a tariff (a 400 otherwise).
+        Pass only what is changing: the rest is kept as stored. Kept across a restart of the controller.
+        Gleanvolt 1.5 and later.
         """)]
-    internal static async Task<string> SetPriceLimit(
+    internal static Task<string> SetPriceLimit(
         GleanvoltClient client,
+        [Description("The price limit per kWh, for every mode. Omit to keep the stored one.")]
+        decimal? maxPricePerKwh = null,
         [Description("True turns fastNoBattery's limit on, false off. Omit to leave it as it is.")]
         bool? fastNoBatteryEnabled = null,
-        [Description("fastNoBattery's max price per kWh. Omit to keep the stored one.")]
-        decimal? fastNoBatteryMaxPricePerKwh = null,
         [Description("True turns solarGrid's limit on, false off. Omit to leave it as it is.")]
         bool? solarGridEnabled = null,
-        [Description("solarGrid's max price per kWh. Omit to keep the stored one.")]
-        decimal? solarGridMaxPricePerKwh = null,
-        CancellationToken ct = default)
-    {
-        // Read, then write each mode whole: a limit sent without its price means the low tariff's price,
-        // so turning one on would otherwise replace the owner's max price.
-        var stored = await client.GetAsync(Endpoints.PriceLimit, ct);
-        using var current = JsonDocument.Parse(stored);
-
-        if (current.RootElement.TryGetProperty("error", out _))
-        {
-            return stored;
-        }
-
-        var body = MergePriceLimits(
-            current.RootElement, fastNoBatteryEnabled, fastNoBatteryMaxPricePerKwh, solarGridEnabled, solarGridMaxPricePerKwh);
-        return await client.PutAsync(Endpoints.PriceLimit, body, ct);
-    }
+        CancellationToken ct = default) =>
+        client.PutAsync(Endpoints.PriceLimit, PriceLimitRequest(maxPricePerKwh, fastNoBatteryEnabled, solarGridEnabled), ct);
 
     /// <summary>
-    /// The limits to send: <paramref name="current"/> as GET /charging/price-limit returned it, with only what
-    /// was passed changed. A mode nothing was passed for is not sent, so it is left as it is.
+    /// The request for what was passed, and nothing else: a mode nothing was passed for is not sent, so it is left as
+    /// it is, and a mode turned on uses the stored value. A per-mode max price (deprecated in the API) is never sent.
     /// </summary>
-    internal static Requests.PriceLimits MergePriceLimits(
-        JsonElement current,
-        bool? fastNoBatteryEnabled,
-        decimal? fastNoBatteryMaxPricePerKwh,
-        bool? solarGridEnabled,
-        decimal? solarGridMaxPricePerKwh) =>
+    internal static Requests.PriceLimits PriceLimitRequest(
+        decimal? maxPricePerKwh, bool? fastNoBatteryEnabled, bool? solarGridEnabled) =>
         new()
         {
-            FastNoBattery = MergeLimit(current, "fastNoBattery", fastNoBatteryEnabled, fastNoBatteryMaxPricePerKwh),
-            SolarGrid = MergeLimit(current, "solarGrid", solarGridEnabled, solarGridMaxPricePerKwh),
+            MaxPricePerKwh = maxPricePerKwh,
+            FastNoBattery = fastNoBatteryEnabled is { } fast ? new Requests.ModeSwitch { Enabled = fast } : null,
+            SolarGrid = solarGridEnabled is { } solar ? new Requests.ModeSwitch { Enabled = solar } : null,
         };
-
-    private static Requests.PriceLimit? MergeLimit(JsonElement current, string mode, bool? enabled, decimal? maxPricePerKwh)
-    {
-        if (enabled is null && maxPricePerKwh is null)
-        {
-            return null;
-        }
-
-        var stored = current.TryGetProperty(mode, out var limit) && limit.ValueKind == JsonValueKind.Object ? limit : default;
-        var storedEnabled = stored.ValueKind == JsonValueKind.Object && stored.TryGetProperty("enabled", out var on)
-            && on.ValueKind == JsonValueKind.True;
-
-        return new Requests.PriceLimit
-        {
-            Enabled = enabled ?? storedEnabled,
-            MaxPricePerKwh = maxPricePerKwh ?? (stored.ValueKind == JsonValueKind.Object ? Price(stored, "maxPricePerKwh") : null),
-        };
-    }
 
     [McpServerTool(Name = "gleanvolt_set_tariff", Title = "Change the tariff", Destructive = true, Idempotent = true, OpenWorld = true)]
     [Description("""

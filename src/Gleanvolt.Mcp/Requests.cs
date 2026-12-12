@@ -123,16 +123,30 @@ internal static class Requests
         public required bool Hold { get; init; }
     }
 
-    /// <summary>The price limits of fastNoBattery and solarGrid; a mode left null is left as it is.</summary>
+    /// <summary>
+    /// The price limit: one value for every mode, and each mode's on/off. Anything left null is left as it is; a mode
+    /// turned on uses the stored value (gleanvolt #558).
+    /// </summary>
     internal sealed record PriceLimits
     {
+        [JsonPropertyName("maxPricePerKwh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? MaxPricePerKwh { get; init; }
+
         [JsonPropertyName("fastNoBattery")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public PriceLimit? FastNoBattery { get; init; }
+        public ModeSwitch? FastNoBattery { get; init; }
 
         [JsonPropertyName("solarGrid")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public PriceLimit? SolarGrid { get; init; }
+        public ModeSwitch? SolarGrid { get; init; }
+    }
+
+    /// <summary>A mode's price limit on or off; its value is the one value every mode shares.</summary>
+    internal sealed record ModeSwitch
+    {
+        [JsonPropertyName("enabled")]
+        public required bool Enabled { get; init; }
     }
 
     /// <summary>
